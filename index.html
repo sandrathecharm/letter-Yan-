@@ -1,0 +1,848 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="description" content="燕山有信——河北唐山遵化市数字人文地图。以道德文化传承与法治建设实践为双主线，记录西铺村、沙石峪、清东陵、遵化市人民法院、马兰峪法庭、二道岭村六个坐标点位。">
+<title>燕山有信 · 遵化数字人文地图</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css">
+<style>
+:root{
+  --paper:#f6f2e9; --paper2:#fffcf4; --paper3:#efe8d9;
+  --ink:#2b2621; --ink2:#5e574c; --ink3:#8a8071;
+  --moral:#a63d2b; --law:#2b5878; --gold:#b08d57;
+  --line:#ddd3bf; --shadow:0 10px 34px rgba(60,45,25,.13);
+  --serif:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif;
+  --sans:-apple-system,BlinkMacSystemFont,"PingFang SC","Microsoft YaHei","Segoe UI",sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;line-height:1.85;-webkit-font-smoothing:antialiased}
+a{color:var(--law);text-decoration:none;border-bottom:1px solid rgba(43,88,120,.28)}
+a:hover{color:var(--moral);border-bottom-color:var(--moral)}
+button{font-family:inherit;cursor:pointer}
+
+/* ---------- 顶栏 ---------- */
+.topbar{position:sticky;top:0;z-index:900;background:rgba(255,252,244,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:24px;padding:0 26px;height:66px}
+.brand{display:flex;align-items:baseline;gap:12px;min-width:0}
+.brand .seal{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;background:var(--moral);color:#fff;font-family:var(--serif);font-size:19px;border-radius:3px;flex:none;letter-spacing:0}
+.brand h1{font-family:var(--serif);font-size:20px;margin:0;letter-spacing:2px;font-weight:700;white-space:nowrap}
+.brand .sub{font-size:12px;color:var(--ink3);letter-spacing:1px;white-space:nowrap}
+.tabs{margin-left:auto;display:flex;gap:4px}
+.tab{background:transparent;border:0;padding:8px 15px;font-size:14px;color:var(--ink2);border-radius:4px;white-space:nowrap}
+.tab:hover{background:var(--paper3)}
+.tab.active{background:var(--ink);color:#fff}
+.print-btn{background:transparent;border:1px solid var(--line);color:var(--ink2);padding:7px 13px;border-radius:4px;font-size:13px;white-space:nowrap}
+.print-btn:hover{border-color:var(--gold);color:var(--moral)}
+
+/* ---------- 视图 ---------- */
+.view{display:none}
+.view.active{display:block}
+#view-map.active{display:flex;height:calc(100vh - 66px)}
+.sidebar{width:360px;flex:none;border-right:1px solid var(--line);background:var(--paper2);overflow-y:auto;display:flex;flex-direction:column}
+.side-head{padding:24px 24px 18px;border-bottom:1px solid var(--line);background:linear-gradient(180deg,#fffdf7,#f6f0e2)}
+.eyebrow{font-size:11px;letter-spacing:3px;color:var(--moral);font-weight:700;margin-bottom:8px}
+.side-head h2{font-family:var(--serif);font-size:22px;margin:0 0 10px;line-height:1.45;letter-spacing:1px}
+.side-head p{margin:0;font-size:13px;color:var(--ink2);line-height:1.8}
+.triad{display:flex;gap:6px;margin-top:14px}
+.triad span{font-family:var(--serif);font-size:12px;border:1px solid var(--line);padding:3px 9px;border-radius:2px;color:var(--ink2);background:#fff}
+.filters{padding:16px 20px 12px;display:flex;gap:8px;flex-wrap:wrap;border-bottom:1px solid var(--line)}
+.chip{border:1px solid var(--line);background:#fff;color:var(--ink2);padding:5px 12px;border-radius:20px;font-size:12.5px}
+.chip:hover{border-color:var(--gold)}
+.chip.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.chip.on.m{background:var(--moral);border-color:var(--moral)}
+.chip.on.l{background:var(--law);border-color:var(--law)}
+.poi-list{list-style:none;margin:0;padding:8px 12px 20px;flex:1}
+.poi-item{display:flex;gap:12px;padding:13px 12px;border-radius:6px;cursor:pointer;border:1px solid transparent;transition:.16s}
+.poi-item:hover{background:var(--paper3)}
+.poi-item.active{background:#fff;border-color:var(--line);box-shadow:0 3px 12px rgba(60,45,25,.07)}
+.poi-no{font-family:var(--serif);font-size:19px;font-weight:700;line-height:1.2;flex:none;width:30px}
+.poi-item.m .poi-no{color:var(--moral)}
+.poi-item.l .poi-no{color:var(--law)}
+.poi-body{min-width:0}
+.poi-name{font-family:var(--serif);font-size:15px;font-weight:700;line-height:1.5}
+.poi-tag{display:inline-block;font-size:10.5px;letter-spacing:.5px;padding:1px 7px;border-radius:2px;margin-bottom:5px;color:#fff}
+.poi-item.m .poi-tag{background:var(--moral)}
+.poi-item.l .poi-tag{background:var(--law)}
+.poi-lede{font-size:12.5px;color:var(--ink2);line-height:1.65;margin-top:3px}
+.side-foot{padding:14px 22px 18px;border-top:1px solid var(--line);font-size:12px;color:var(--ink3);background:var(--paper2)}
+.side-foot b{color:var(--ink2);font-weight:600}
+
+/* ---------- 地图 ---------- */
+.map-wrap{position:relative;flex:1;min-width:0;background:#eae5d8}
+#leafletMap{position:absolute;inset:0}
+#svgMap{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:
+  radial-gradient(circle at 30% 20%,rgba(176,141,87,.10),transparent 55%),var(--paper)}
+#svgMap svg{width:100%;height:100%;max-height:100%}
+.map-badge{position:absolute;top:16px;left:16px;z-index:500;background:rgba(255,252,244,.95);border:1px solid var(--line);padding:8px 13px;border-radius:4px;font-size:12px;color:var(--ink2);box-shadow:0 3px 12px rgba(60,45,25,.08);max-width:290px;line-height:1.6}
+.legend{position:absolute;bottom:18px;left:16px;z-index:500;background:rgba(255,252,244,.95);border:1px solid var(--line);padding:10px 14px;border-radius:4px;font-size:12px;color:var(--ink2);box-shadow:0 3px 12px rgba(60,45,25,.08)}
+.legend div{display:flex;align-items:center;gap:7px;margin:3px 0}
+.dot{width:11px;height:11px;border-radius:50%;display:inline-block;flex:none}
+.dot.m{background:var(--moral)} .dot.l{background:var(--law)}
+.leaf-container{font-family:var(--sans)}
+.poi-marker{background:transparent;border:0}
+.poi-marker .pin{width:32px;height:32px;border-radius:50% 50% 50% 4px;transform:rotate(-45deg);display:flex;align-items:center;justify-content:center;box-shadow:0 3px 9px rgba(0,0,0,.28);border:2px solid #fff}
+.poi-marker .pin span{transform:rotate(45deg);color:#fff;font-family:var(--serif);font-weight:700;font-size:13px}
+.poi-marker.m .pin{background:var(--moral)} .poi-marker.l .pin{background:var(--law)}
+.poi-marker.sel .pin{width:40px;height:40px;box-shadow:0 0 0 5px rgba(176,141,87,.42),0 4px 12px rgba(0,0,0,.3)}
+.leaflet-tooltip.poi-tip{font-family:var(--serif);font-size:13px;border:1px solid var(--line);background:#fffcf4;color:var(--ink);box-shadow:var(--shadow)}
+
+/* ---------- 详情抽屉 ---------- */
+.detail{position:absolute;top:0;right:0;bottom:0;width:min(520px,100%);z-index:600;background:var(--paper2);border-left:1px solid var(--line);box-shadow:-14px 0 36px rgba(50,38,20,.16);overflow-y:auto;transform:translateX(102%);transition:transform .28s ease}
+.detail.open{transform:translateX(0)}
+.detail-inner{padding:26px 30px 40px}
+.detail-close{position:sticky;top:0;float:right;background:#fff;border:1px solid var(--line);width:32px;height:32px;border-radius:50%;font-size:18px;line-height:1;color:var(--ink2);z-index:2}
+.detail-close:hover{border-color:var(--moral);color:var(--moral)}
+.detail-kicker{display:flex;align-items:center;gap:10px;font-size:11.5px;letter-spacing:2px;color:var(--ink3);margin-bottom:10px}
+.detail-kicker .k-no{font-family:var(--serif);font-size:30px;font-weight:700;letter-spacing:0}
+.detail h3{font-family:var(--serif);font-size:25px;line-height:1.45;margin:0 0 6px;letter-spacing:1px}
+.detail .place{font-size:12.5px;color:var(--ink3);margin-bottom:4px}
+.detail .coord{font-size:11.5px;color:var(--ink3);font-family:ui-monospace,Consolas,monospace;margin-bottom:18px}
+.detail .lede{font-family:var(--serif);font-size:16px;line-height:1.9;color:var(--ink);border-left:3px solid var(--gold);padding-left:14px;margin:0 0 20px}
+.illus{width:100%;height:170px;border:1px solid var(--line);border-radius:4px;background:linear-gradient(180deg,#f3ecdc,#fbf7ed);margin-bottom:8px;display:block}
+.illus-cap{font-size:11px;color:var(--ink3);text-align:right;margin-bottom:20px}
+.sec{margin-bottom:22px}
+.sec h4{font-family:var(--serif);font-size:15px;margin:0 0 9px;padding-bottom:6px;border-bottom:1px solid var(--line);letter-spacing:1px;display:flex;align-items:center;gap:8px}
+.sec h4::before{content:"";width:5px;height:15px;background:var(--gold);display:inline-block;border-radius:1px}
+.sec p{margin:0 0 10px;font-size:14px;line-height:1.9;color:var(--ink2)}
+.sec p strong{color:var(--ink)}
+.fact-list{margin:0;padding-left:19px;font-size:13.5px;color:var(--ink2)}
+.fact-list li{margin-bottom:7px;line-height:1.8}
+.fact-list li::marker{color:var(--gold)}
+blockquote{margin:0;padding:14px 16px;background:var(--paper3);border-left:3px solid var(--gold);font-family:var(--serif);font-size:14.5px;line-height:1.85;color:var(--ink)}
+blockquote cite{display:block;margin-top:8px;font-family:var(--sans);font-size:11.5px;color:var(--ink3);font-style:normal}
+.media-list{list-style:none;padding:0;margin:0}
+.media-list li{padding:9px 0;border-bottom:1px dashed var(--line);font-size:13px;line-height:1.65}
+.media-list li:last-child{border-bottom:0}
+.media-list .kind{display:inline-block;font-size:10.5px;padding:1px 7px;border:1px solid var(--law);color:var(--law);border-radius:2px;margin-right:8px;vertical-align:1px}
+.media-list .note{display:block;color:var(--ink3);font-size:11.5px;margin-top:2px}
+.src-list{font-size:12px;color:var(--ink2);padding-left:18px;margin:0}
+.src-list li{margin-bottom:5px;line-height:1.6}
+.value-tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.value-tags span{font-size:11.5px;padding:2px 9px;border:1px solid var(--gold);color:#8a6a35;border-radius:2px;background:#fdf8ec}
+.detail-nav{display:flex;justify-content:space-between;gap:10px;border-top:1px solid var(--line);padding-top:16px;margin-top:8px}
+.detail-nav button{flex:1;background:#fff;border:1px solid var(--line);padding:9px;font-size:12.5px;color:var(--ink2);border-radius:3px}
+.detail-nav button:hover:not(:disabled){border-color:var(--gold);color:var(--moral)}
+.detail-nav button:disabled{opacity:.35;cursor:default}
+.amap-link{display:inline-block;margin-top:12px;font-size:12.5px}
+
+/* ---------- 报告 ---------- */
+.reader{max-width:820px;margin:0 auto;padding:48px 30px 90px}
+.reader .cover{text-align:center;border-bottom:1px solid var(--line);padding-bottom:34px;margin-bottom:40px}
+.reader .cover .eyebrow{font-size:12px}
+.reader h1{font-family:var(--serif);font-size:34px;letter-spacing:4px;margin:12px 0 10px;line-height:1.5}
+.reader .cover .meta{font-size:13px;color:var(--ink3);letter-spacing:1px}
+.reader h2{font-family:var(--serif);font-size:22px;letter-spacing:2px;margin:44px 0 16px;padding-left:13px;border-left:4px solid var(--moral)}
+.reader h3{font-family:var(--serif);font-size:17px;letter-spacing:1px;margin:28px 0 10px;color:var(--ink)}
+.reader p{font-size:15.5px;line-height:2.05;color:#3d372e;margin:0 0 15px;text-align:justify}
+.reader p.lead{font-family:var(--serif);font-size:17px;color:var(--ink);background:var(--paper3);padding:18px 22px;border-radius:3px;line-height:2}
+.reader .toc{background:var(--paper2);border:1px solid var(--line);padding:20px 26px;margin-bottom:36px;border-radius:3px}
+.reader .toc h4{margin:0 0 8px;font-family:var(--serif);font-size:15px;letter-spacing:1px}
+.reader .toc ol{margin:0;padding-left:22px;font-size:14px;color:var(--ink2);line-height:2}
+.reader table{width:100%;border-collapse:collapse;margin:18px 0 24px;font-size:13.5px}
+.reader th,.reader td{border:1px solid var(--line);padding:9px 11px;text-align:left;vertical-align:top;line-height:1.75}
+.reader th{background:var(--paper3);font-family:var(--serif);letter-spacing:1px}
+.reader .callout{border:1px solid var(--line);border-left:4px solid var(--law);background:var(--paper2);padding:16px 20px;margin:20px 0;font-size:14px;line-height:1.95;color:var(--ink2)}
+.reader .callout b{color:var(--law)}
+.reader .callout.att{border-left-color:var(--moral)} .reader .callout.att b{color:var(--moral)}
+.reader ol.body-list,.reader ul.body-list{padding-left:24px;font-size:15px;line-height:2;color:#3d372e}
+.reader ol.body-list li,.reader ul.body-list li{margin-bottom:9px}
+.ref-list{font-size:13px;line-height:1.85;color:var(--ink2);padding-left:22px}
+.ref-list li{margin-bottom:8px}
+.sig{margin-top:50px;padding-top:20px;border-top:1px solid var(--line);font-size:13px;color:var(--ink3);line-height:1.9}
+
+/* ---------- 关于 ---------- */
+.about{max-width:820px;margin:0 auto;padding:48px 30px 90px}
+.about h2{font-family:var(--serif);font-size:23px;letter-spacing:2px;margin:0 0 8px}
+.about .hint{color:var(--ink3);font-size:13px;margin-bottom:34px}
+.about-card{background:var(--paper2);border:1px solid var(--line);border-radius:4px;padding:22px 26px;margin-bottom:20px}
+.about-card h3{font-family:var(--serif);font-size:17px;margin:0 0 10px;letter-spacing:1px}
+.about-card p,.about-card li{font-size:14px;line-height:1.95;color:var(--ink2)}
+.about-card ul{padding-left:20px;margin:8px 0 0}
+.about-card code{background:var(--paper3);padding:1px 6px;border-radius:2px;font-size:12.5px;color:var(--moral)}
+footer{text-align:center;padding:22px;font-size:12px;color:var(--ink3);border-top:1px solid var(--line);background:var(--paper2)}
+
+@media (max-width:900px){
+  .topbar{padding:0 14px;gap:10px;height:auto;min-height:60px;flex-wrap:wrap}
+  .brand .sub{display:none}
+  .brand h1{font-size:17px}
+  .tabs{margin-left:0;order:3;width:100%;justify-content:center;border-top:1px solid var(--line)}
+  .print-btn{margin-left:auto}
+  #view-map.active{flex-direction:column;height:auto}
+  .sidebar{width:100%;border-right:0;border-bottom:1px solid var(--line);max-height:44vh}
+  .side-head{padding:18px}
+  .map-wrap{height:62vh;min-height:420px}
+  .detail{width:100%}
+  .reader,.about{padding:30px 18px 60px}
+  .reader h1{font-size:26px}
+  .map-badge{max-width:200px;font-size:11px}
+}
+@media print{
+  .topbar,.sidebar,.map-wrap,.about,footer,.print-btn{display:none !important}
+  #view-map,#view-about{display:none !important}
+  #view-report{display:block !important}
+  .reader{max-width:100%;padding:0}
+  body{background:#fff;color:#000;font-size:12pt}
+  .reader p{font-size:11.5pt;line-height:1.8}
+  .reader h2{page-break-after:avoid}
+  a{color:#000;border:0}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="brand">
+    <span class="seal">遵</span>
+    <h1>燕山有信</h1>
+    <span class="sub">河北唐山 · 遵化市数字人文地图</span>
+  </div>
+  <nav class="tabs">
+    <button class="tab active" data-view="map">互动地图</button>
+    <button class="tab" data-view="report">调查报告</button>
+    <button class="tab" data-view="about">资料与方法</button>
+  </nav>
+  <button class="print-btn" id="printBtn">打印 / 存为 PDF</button>
+</header>
+
+<main>
+
+<!-- ==================== 地图视图 ==================== -->
+<section id="view-map" class="view active">
+  <aside class="sidebar">
+    <div class="side-head">
+      <div class="eyebrow">DIGITAL HUMANITIES MAP · 2026</div>
+      <h2>把家乡放到地图上，<br>再把人放回地图里</h2>
+      <p>六个坐标，两条主线：道德如何被一代代人传下去，法治又如何把「应该」变成「必须」。按 01 → 06 顺序阅读，是一条从德到治的线索。</p>
+      <div class="triad"><span>有温度</span><span>有深度</span><span>有态度</span></div>
+    </div>
+    <div class="filters">
+      <button class="chip on" data-filter="all">全部 6 处</button>
+      <button class="chip" data-filter="moral">道德文化传承</button>
+      <button class="chip" data-filter="law">法治建设实践</button>
+    </div>
+    <ul class="poi-list" id="poiList"></ul>
+    <div class="side-foot">
+      <b>关于坐标：</b>点位依据公开地名资料定位，为示意性标注；国内在线瓦片与公开坐标存在坐标体系差异，可能存在数百米偏移，不作导航使用。详见「资料与方法」。
+    </div>
+  </aside>
+
+  <div class="map-wrap">
+    <div id="leafletMap"></div>
+    <div id="svgMap" hidden></div>
+    <div class="map-badge" id="mapBadge">六个点位，分布在遵化市域东西约 50 公里范围内。点击左侧列表或地图标记查看图文解读。</div>
+    <div class="legend">
+      <div><span class="dot m"></span>道德文化传承维度</div>
+      <div><span class="dot l"></span>法治建设实践维度</div>
+      <div style="color:var(--ink3);margin-top:6px">虚线：叙事动线 01 → 06</div>
+    </div>
+    <div class="detail" id="detail" hidden><div class="detail-inner" id="detailInner"></div></div>
+  </div>
+</section>
+
+<!-- ==================== 报告视图 ==================== -->
+<section id="view-report" class="view">
+<article class="reader">
+  <div class="cover">
+    <div class="eyebrow">本科课程作业 · 数字人文地图配套调查报告</div>
+    <h1>从「三条驴腿」到「硬约束」</h1>
+    <div style="font-family:var(--serif);font-size:19px;letter-spacing:1px;color:var(--ink2)">遵化市道德文化传承与法治建设实践的数字化观察</div>
+    <div class="meta" style="margin-top:16px">调研范围：河北省唐山市遵化市　｜　资料检索截至：2026 年 12 月　｜　正文约 7 000 字</div>
+  </div>
+
+  <p class="lead">这份地图没有去画遵化最出名的风景。它选了六个在旅游攻略里几乎不会出现的地方：一间村委会院里的村史馆、一块刻在青石板上的纪念碑、一片陵寝神道、一间基层法院、一个乡镇法庭、一个村委会里的法律服务站。选择它们的理由是同一个——在这里，课程里讲过的「家国情怀」「社会主义核心价值观」「科技伦理」「法治精神」，都能找到具体的人、具体的数字和具体的后果。</p>
+
+  <div class="toc">
+    <h4>目录</h4>
+    <ol>
+      <li>设计理念：为什么是遵化，为什么是这两条线</li>
+      <li>点位选择理由与内涵解读</li>
+      <li>调研过程、方法与伦理说明</li>
+      <li>发现的问题：数字口径、叙事固化与制度空转</li>
+      <li>思考与启示：道德与法治不是两张皮</li>
+      <li>青年责任：一份可以立刻开始做的清单</li>
+      <li>资料来源</li>
+    </ol>
+  </div>
+
+  <h2>一、设计理念：为什么是遵化，为什么是这两条线</h2>
+  <p>作业要求「深入挖掘家乡的道德元素与法治建设脉络」，这句话给了我一个很具体的筛选标准：<strong>不选最漂亮的，选最能说明问题的</strong>。遵化是一个特别适合做这件事的县级市——它同时拥有三种稀有的资源：上世纪五十年代全国闻名的农业合作化典型（西铺村「穷棒子社」）、六十至七十年代被拍成纪录片的「当代愚公」样本（沙石峪），以及一处世界文化遗产和一起被公开判决的文物被盗案（清东陵）。前两者提供了道德叙事的完整链条：精神如何产生、如何被记录、如何传到今天；后者则提供了一个不算愉快但极有价值的法治样本：当道德自觉失效时，制度怎样补位，又怎样被一次事故改写。</p>
+  <p>因此我以「道德文化传承」和「法治建设实践」两个维度为主干，各设三个点位，做深而不铺开。但这不等于放弃另外两个维度：社会主义核心价值观的十二个词，被拆进每个点位的解读里（西铺对应「富强」「敬业」，沙石峪对应「和谐」「文明」，马兰峪法庭对应「公正」「法治」，二道岭村对应「友善」「和谐」）；「发展挑战与青年责任」不设独立点位，而是作为每个点位末尾的追问，并在报告第四、六节集中展开。这样处理，是想让升华部分不变成贴在结尾的一段表态，而是从材料里长出来的判断。</p>
+  <p>「有温度、有深度、有态度」这三个词，我给自己的落实方式是：<strong>温度</strong>来自具体的人——讲解员秦素芳、回村任职的杜合军、种栗蘑的王德富、75 岁在田里写字的李凤忠、村支书靳长东；<strong>深度</strong>来自把课程理论对应到可核查的制度与数字；<strong>态度</strong>来自不回避问题——包括数据口径打架、调解优先的边界、积分制可能把德行简化为分数。一张只用来赞美家乡的地图，其实并不需要被做出来。</p>
+  <p>技术上采用单文件静态 HTML + Leaflet 交互地图，不依赖后端与构建工具，可直接托管于 GitHub Pages。每个点位配内联 SVG 场景插画、公开报道中的口述引语、可跳转的纪录片与报道链接、以及带出处的深度解读；另设内置 SVG 示意底图，在在线瓦片加载失败时自动降级，保证「一个链接就能打开」这一交付目标不因外部服务波动而落空。</p>
+
+  <h2>二、点位选择理由与内涵解读</h2>
+
+  <h3>01　西铺村「穷棒子」村史馆：互助不是美德标语，是生存策略</h3>
+  <p>1952 年 10 月 26 日晚，王国藩、杜奎等 23 户贫农在王荣家里成立初级农业生产合作社，清点全部家当只有 230 亩土地和「三条驴腿」——土改分到的一头驴，入社农户只占四分之三股份。富裕户讥讽「这样的穷棒子社早晚得穷散了」。社员冬闲徒步三十里外打柴一个多月，换回 4 万多斤柴、卖了 430 多元，这是合作社的第一桶金；50 元生活贷款是他们唯一一次向政府伸手。1955 年，事迹被收入《中国农村的社会主义高潮》，毛泽东撰写按语，称其为「我们整个国家的形象」。</p>
+  <p>我选这里，是因为它把「孝悌忠信、礼义廉耻」这类抽象表述还原成了可理解的行动逻辑：当单干无法抵御自然灾害，最穷的 23 户把仅有生产资料凑到一起，靠的是彼此可信（信）和不丢下任何一户（义）。传统美德在这里不是牌匾上的训诫，而是一种组织方式的副产品。更值得写的是它的当代转化——唐山劳动日报 2025 年的回访里，讲解员秦素芳在村史馆讲老照片，23 户后代杜合军 2018 年放下生意回村任党支部书记，村民王德富从木匠做到栗蘑大棚和榨油厂，嫁到西铺的赵晶晶说「我也教育孩子们要艰苦奋斗」。今天全村有京东板栗 3000 余亩、年产 900 吨、产值 1000 余万元。<strong>精神从展板走进产业和家教，才算真正传下去了。</strong></p>
+  <p>但我也想留一句态度：不要把「穷」浪漫化。值得继承的不是贫困本身，而是约束条件下「组织起来、不等不靠」的主体性。今天再讲三条驴腿，重点应落在合作社、订单农业、林下经济这些制度创新上，而不是复述苦日子。对应社会主义核心价值观，这里最贴切的是「富强」「敬业」「友善」。</p>
+
+  <h3>02　沙石峪「万里千担一亩田」纪念碑：一把土里的公共伦理</h3>
+  <p>沙石峪在遵化东南约 20 公里，旧称「土如珍珠水如油，漫山遍野大石头」。1957 年 12 月 18 日晚，村党支部组织 80 多名青年上山开荒；老支书张贵顺带人算过一笔账：垫一尺厚的土，一亩地最少要 1000 担，一担往返 10 里，就要走上万里路——「万里千担一亩田，青石板上创高产」由此而来。1962 年 6 月 27 日《人民日报》头版刊出新华社记者东生的长篇通讯《看愚公怎样移山》；1971 年中央新闻纪录电影制片厂摄制彩色纪录片《沙石峪》（段洪编导，主题歌《当代愚公换新天》），片中记录 1957 至 1970 年累计向国家交售粮食 52 万斤。周恩来总理 1966 年 4 月 29 日、1967 年 2 月 5 日两次到访，称沙石峪人为「当代活愚公」，并留下那句「以后凡来这里参观的，都务必带一包土来」，后来有了「友谊田」「友谊树」和村规「出门入户不空手，回来带回一把土」。</p>
+  <p>这个点位最打动我的不是产量，而是「土」被当作公共资源来对待的方式。一句村规把资源的再生产写进了每个人的日常动线，这是「勤俭」从私德转为公德、「礼」从仪式转为自治规范的极好样本。2021 年人民网报道里，75 岁的村民李凤忠在北山一亩田上用树枝写下「沙石峪」三个字，说从前往后念是「水少石头多，山上少谷子」，从后往前念是「谷子堆成山，石少变水田」——一句玩笑，把几十年的变迁说完了。</p>
+  <p>态度上我想做一次转向：愚公叙事今天不该再被理解为「征服自然」。从向石头要地，到如今的葡萄专业村、乡村旅游和水土保持，是人与山地关系从对抗走向共处，对应「和谐」「文明」。把「敢教日月换新天」直接搬进生态文明语境，是对历史文本的偷懒。</p>
+
+  <h3>03　清东陵·孝陵神道：慎终追远，以及它守不住的东西</h3>
+  <p>清东陵位于遵化西北马兰峪昌瑞山南麓，1961 年 3 月被列为首批全国重点文物保护单位（编号 1-179），2000 年 11 月 30 日作为「明清皇家陵寝」组成部分列入《世界遗产名录》，2015 年 10 月成为 5A 级景区。陵区约 80 平方公里，共有 15 座陵寝（5 座帝陵、4 座后陵、5 座妃园寝、1 座公主园寝），葬 161 人。国家文物局的解读很克制也很准确：中国先民有「祭祀祖先，慎终追远」的传统，讲究敬天法祖、注重孝道人伦；陵寝以孝陵为中心按辈分呈扇形排列，是伦理秩序的空间化。</p>
+  <p>我把它放在道德维度的末尾，其实是为了给法治维度开门：<strong>今天保护陵寝，保护的不是帝王权威，而是「我们有责任把前人的东西完整交给后人」这一公共伦理</strong>。可单靠一个「敬」字，守不住 80 平方公里——1928 年孙殿英盗案、1952 年前多次抢掠、2015 年温僖贵妃墓被盗，反复说明道德自觉必须外化为制度、预算和技术。世界遗产的「公共性」还意味着另一层：每位游客既是受托人，也是监督者，而不只是消费者。这一点直接把叙事推向 04 号点位。</p>
+
+  <h3>04　遵化市人民法院：13 米、10 分钟与一部法律的修订</h3>
+  <p>2015 年 10 月，清东陵景妃园寝温僖贵妃墓被盗，团伙摸清安保规律后连续约十天夜间盗掘，盗出 30 余件文物，其中 25 件经鉴定为清康熙年间三级文物，后悉数追回。国家文物局约谈唐山市、遵化市人民政府及清东陵管委会。2017 年 7 月，遵化市法院一审判决：梁成刚犯盗掘古墓葬罪等，判处有期徒刑 14 年 9 个月并处罚金 10 万元；9 名被告人获刑 11 年至 14 年 9 个月不等；毛某等 4 人犯<strong>失职造成珍贵文物损毁罪</strong>，警卫高某、赵某各判有期徒刑 2 年，杨某、毛某免予刑事处罚。</p>
+  <div class="callout att"><b>比刑期更值得记住的两个数字：</b>庭审披露，盗洞距最近的安保巡更点直线距离只有 <b>13 米</b>；景妃园寝设 12 个巡更触点，警卫每次约 <b>10 分钟</b>就刷完全部触点；当时仅 2 名警卫、24 小时轮班，无照明、无技防、无犬防。被告人杨某在庭上说：「如果被盗前采取这些措施的话，被盗事件就有可能不会发生。」（据央广网、《法制日报》2017 年 7 月报道）</div>
+  <p>这个点位让「法治精神」有了两个侧面：既要罚当其罪，追究盗掘者；也追究「失职造成珍贵文物损毁」——法律不只惩罚作恶，也要求受托者尽职，这是权利义务相统一最具体的样子。而 13 米与 10 分钟揭示的不是某个人偷懒，是<strong>制度空转</strong>：巡更被简化成了刷触点。真正的进步是把教训固化成法条与预算——案发后陵区警卫由 2 人增至 8 人、改双人 8 小时工作制、加装照明与摄像监控、增配警犬；2024 年 11 月 8 日修订通过的《文物保护法》自 2025 年 3 月 1 日起施行，由 8 章 80 条增至 8 章 101 条，新增「先调查、后建设」「先考古、后出让」保护前置机制与最小干预原则，明确人民检察院对文物保护的公益诉讼，单位罚款上限由 50 万元提高至 1000 万元；遵化法院另设「清东陵环境资源和旅游巡回审判庭」，2023 年 11 月进景区开展「以法之力 守护文遗」普法，2022 年起法检协作、检察官入驻法庭参与公益诉讼。一条「惩戒—整改—立法—前端预防」的闭环，就这样在同一个县城里被走完。</p>
+  <p>我的判断是：法治的成效不该只用「判了多少人」衡量，而要看「下一次会不会发生」。对青年学生而言，认真读完一份公开判决书，比背十遍「全面依法治国」更接近法治精神本身。</p>
+
+  <h3>05　马兰峪人民法庭：让公平正义变得「够得着」</h3>
+  <p>遵化法院马兰峪（清东陵）法庭 2024 年依托「1+3+N」多元解纷机制，联合东陵满族乡人民政府、派出所，化解了李某、田某因河荒地租赁历史遗留问题引发的排除妨害、赔偿损失连环案：村委会误以为合同到期提前一年把地租给田某，双方甚至动手伤人，法庭、乡政府、派出所会同村委会释法明理，最终和解。所谓「1+3+N」，是以乡镇党委政府为核心，以法庭庭长、派出所所长、司法所所长「三长」为中心，以人民调解委员会、村委会、商会、乡贤、网格员为补充；法庭还曾向辖区四个乡镇党委政府发出建议函推动这一机制落地。另一起姐弟三人继承纠纷中，法官邀村主任参与，由法官释明《民法典》继承规则、村主任提供村规民约与地方性知识，五次协调后当场分割、当场履行。</p>
+  <p>公开数据显示，遵化法院 11 个基层人民法庭过去五年受理民商事案件 13783 件、审结 13018 件，占全院民事案件 48.02%，法官年人均办案近 200 件，累计诉前化解 11000 余件（2021 年遵化法院、遵化市政府公开数据）。我选这个点位，是想说明「权利保障」不只是一纸判决：对普通农户，打官司的成本还包括时间、路费和邻里关系的永久损耗；把纠纷吸附在家门口，是公平正义在可及性上的进步。「小事不出村、大事不出镇、矛盾不上交」背后，其实是国家法与民间规范的一次制度化分工，对应「公正」「法治」「和谐」。</p>
+  <p>同时也要留出边界：<strong>调解优先不能变成压案不立，效率不能覆盖当事人的程序权利</strong>。诉前化解的成绩单，需要有「调不成即判」的兜底才完整。这一点我写进了下一节的问题清单，而不是当作赞美的注脚。</p>
+
+  <h3>06　二道岭村：当「软倡议」变成「硬约束」</h3>
+  <p>2024 年 8 月，遵化法院苏家洼法庭驻苏家洼镇二道岭村法律服务站在村委会揭牌：1 名员额法官、1 名法官助理、1 名村委会常驻调解员，公布干警姓名与联系方式，群众可电话咨询、可约「上门」调解；揭牌当日发放自制普法宣传单，现场释法解惑 10 余人次。2026 年的报道又展示了同一村庄的另一面：遵化市委社会工作部推行党建促乡村治理积分制，把遵守村规民约、简办红白喜事、孝老爱亲设为加分项，把铺张浪费、厚葬薄养、封建迷信设为扣分；村民参与环境整治、公益志愿、邻里帮扶可攒积分兑换生活用品。东祁尔庄村红白理事会会长马保合的那句话被媒体反复引用——「积分制让村规民约从『软倡议』变成了『硬约束』」。公开数据还显示，全市 648 支村级志愿服务队一年内累计开展志愿服务 1600 余次（2026 年 7 月口径）／2400 余次（2026 年 9 月口径），近 12 万名注册志愿者、748 支注册志愿服务队、37 个新时代文明实践中心（所、站）。</p>
+  <p>把法律服务站和积分制放在同一个坐标上，是因为它们构成了「三治融合」最小的可观察单元：<strong>法治提供边界与兜底，德治提供价值内容，自治提供执行载体</strong>。「文明」「和谐」「友善」在这里不是标语，是村委会墙上的积分榜、一张普法宣传单和一次上门调解。它同时是整张地图离青年最近的地方——这些事，学生真的插得上手。</p>
+  <p>但「硬约束」也有另一面：把孝老爱亲、简办红白事量化成分数，效率很高，却也可能把德行简化为绩效、把邻里互助变成相互打分。好的治理要给「不积分的善意」留位置，也要让积分规则本身公开、可查询、可申诉。这是我作为学生提出的建设性疑问，不是否定基层的创新。</p>
+
+  <h2>三、调研过程、方法与伦理说明</h2>
+  <p>需要说明的是：<strong>本次调研为文献型桌面调研（desk research），未进行实地田野观察，也未由本人完成访谈。</strong>作业要求中的「可采访当地居民、录制口述史」属于鼓励项；受时间与地域限制，我按课程允许的替代路径，使用公开报道、纪录片与口述史节目中的既有采访材料，并在每一处引语后标注说话人、媒体与日期，绝不把二手材料冒充为本人一手访谈，也不虚构人物、对话与现场照片。</p>
+  <p>具体做了四件事。<strong>第一，定向检索。</strong>以「遵化 + 具体点位名」为关键词，分别在政府与法院官网、国家文物局、新华社／人民网／中国青年网等媒体、以及纪录片条目中检索，共整理可引用来源二十余条，去重后按点位归档。<strong>第二，交叉核验。</strong>关键事实至少比对两个独立来源：如清东陵案的刑期与罪名，同时核对新华社稿（国家文物局转载）、中国新闻网与央广网／《法制日报》庭审报道；西铺村「三条驴腿」的细节，同时核对中国青年网 2024 年报道与唐山劳动日报 2025 年回访。<strong>第三，口径标注。</strong>遇到互相矛盾的数字，不做静默取舍，而是并列保留并标明出处与年代（详见第四节）。<strong>第四，坐标处理。</strong>村镇坐标取自公开地名资料，法院、清东陵等取自公开地理条目；考虑国内在线瓦片与公开坐标存在坐标体系差异，全部点位标注为「示意性定位，可能存在数百米偏移，不作导航使用」，并在每个点位提供跳转至高德地图检索的外链以便复核。</p>
+  <p>成图方式上，六个点位各配一幅内联 SVG 场景插画（村史馆、梯田与扁担、石像生与神道、法槌与陵墙、法庭与握手、村委会与积分榜），均为示意绘制而非实景照片；音视频资料以「片名 + 制作单位 + 年份 + 可跳转链接」的形式列出，不嵌入不可控的第三方播放器，也不下载、转存受版权保护的影像。所有外链均在新标签页打开，若源站调整导致链接失效，可按片名与标题重新检索。这些处理方式，本身也是作业所要求的「信息素养」与「科技伦理」的一部分。</p>
+
+  <h2>四、发现的问题：数字口径、叙事固化与制度空转</h2>
+  <p><strong>其一，公开数字并不天然等于事实。</strong>整理过程中至少遇到四组冲突：清东陵列为首批全国重点文物保护单位的日期，有 1961 年 3 月 4 日（地理条目）与 3 月 14 日（国家文物局文章）两说；沙石峪造田面积，不同年代材料分别出现 400 亩、500 亩、1200 亩、43 亩、73 层梯田等口径；来访国家和地区数量有「120 多个」与「160 多个」之别；同一年度志愿服务次数在同一体系的两篇报道里分别为 1600 余次与 2400 余次。宣传性数字、回忆性口述、阶段统计与档案记载并不在同一精度上。做「数字人文」地图，第一步恰恰不是上图，而是给每个数字标上出处与口径——这大概是我这次最实在的一点「科学思维」训练。</p>
+  <p><strong>其二，红色资源的叙事正在固化，而口述主体在老去。</strong>西铺与沙石峪的故事高度依赖展板、讲解员与少数几位老人：2021 年受访的李凤忠 75 岁，西铺引述的是社员后代的转述而非当事人自述。村史馆把精神保存得很好，但「保存」与「活化」是两件事。如果讲述者、讲述方式和受众长期不变，精神就容易退化成打卡背景。真正的转化发生在产业、家风和日常选择里——杜合军回村、王德富种栗蘑、赵晶晶把「肯干」写进家教，这些比展板更有说服力，也更难被记录。</p>
+  <p><strong>其三，制度空转比个人失职更值得警惕。</strong>清东陵案里，12 个巡更触点十分钟刷完、盗洞距巡更点 13 米，说明流程齐全而实质失效。这类问题不只在文保领域：积分制若只考核「有没有填表」，村规民约也会重演「刷触点」。制度设计必须回答「谁在看、看什么、看了会不会有反应」。</p>
+  <p><strong>其四，治理工具的边界需要被讨论。</strong>诉前调解成绩可观，但要防止「调不成也不判」；积分制有效，但要防止把道德完全换算成分数、把公共评价变成相互监督。此外，清东陵作为世界遗产与 5A 景区，文物保护与旅游开发之间始终存在张力；新修订《文物保护法》明确「基本建设、旅游发展必须把文物保护放在第一位」，正是对这一张力的立法回应。作为学生，我能做的不是下结论，而是把这些张力诚实地标在地图上。</p>
+  <p><strong>其五，这张地图自身也有局限。</strong>静态页面无法呈现实时数据；二手材料无法替代现场；示意坐标不等于测绘成果；六个点位只是遵化的一个切面，远不是全貌。把它说成「展现基层社会风貌的综合性人文地图」是不诚实的，它更像一份可公开检索的读书笔记。</p>
+
+  <h2>五、思考与启示：道德与法治不是两张皮</h2>
+  <p>做完整张地图，最大的收获是一个原本以为懂了、其实没懂的道理：<strong>道德与法治不是并列的两个板块，而是同一条治理链条上前后相接的环节。</strong>西铺的互助、沙石峪的「带回一把土」，是低成本的自我约束；当社会规模扩大、利益变复杂、陌生人变多，仅靠自我约束不够，就需要清东陵案里那种带国家强制力的追责，需要马兰峪法庭把国家法与村规民约接起来，也需要二道岭村把价值要求转成可执行的公共规则。反过来，法治若没有道德提供的价值内容与民众认同，就会退化成一堆没人愿意主动遵守的条文。新修订《文物保护法》把「让文物活起来」「鼓励社会力量参与」写进法律，正是在给刚性的法条补上温度。</p>
+  <p>课程的「价值引领目标」说，要把对家乡的感性依恋升华为理性热爱。我这次的体会很具体：以前对遵化的印象是清东陵和板栗，是一些不带判断的亲切感；现在我知道了 13 米和 10 分钟，知道了 430 元和 50 元贷款，知道了有一群人在村委会里把「软倡议」改成「硬约束」。知道得越具体，感情反而越站得住。理性热爱不是少一点感情，而是感情有了可被检验的依据，也包括了敢于指出问题的那部分。</p>
+  <p>还有一层是「个人成长与家乡发展、国家命运的同构性」。1952 年 23 户贫农凑出三条驴腿，1966 年一位总理在山坡上要求参观者带一包土来，2025 年一部法律把公益诉讼和千万元罚款写进条文——这些相隔几十年的场景，其实是同一个问题在不同条件下的答案：一群人如何把有限的资源组织起来，把共同的东西守住并传给下一代。我作为在外求学的学生，和这件事并不隔着一层玻璃：我掌握的检索、整理、可视化与写作能力，恰好是这些基层记录最缺的那一环。</p>
+
+  <h2>六、青年责任：一份可以立刻开始做的清单</h2>
+  <p>作业要求「提出作为青年学生可以从哪些方面履行社会责任」。我不想写成口号，所以按「能不能在假期里真的做完」来列：</p>
+  <ol class="body-list">
+    <li><strong>口述史抢救性记录。</strong>西铺、沙石峪的高龄亲历者与后代是不可逆的资源。可与村史馆合作，用手机做半结构式访谈，统一授权书、逐字稿与时间码，形成可检索的小规模口述档案，副本交还村里。这正是作业提到的「录制口述史」，也是我下一步最想补上的一手资料。</li>
+    <li><strong>文物保护法普法。</strong>结合 2025 年 3 月 1 日施行的新修订《文物保护法》，把「先调查后建设」「检察公益诉讼」「游客也是监督者」做成一页图解或三分钟短视频，配合清东陵巡回审判庭的「进景区」活动，面向游客与景区商户。</li>
+    <li><strong>村规民约与积分制的公开化。</strong>协助二道岭、东祁尔庄等村把加分扣分规则、月度公示、兑换与申诉流程做成简洁的公开页面，让「硬约束」同时是可被监督的约束——这比单纯表扬积分制更有用。</li>
+    <li><strong>展陈数字化与地图共建。</strong>把这张静态地图的结构开放出来，由村民、同学继续补充点位、老照片与更正信息；对存在口径冲突的数字保留「多版本 + 出处」，不擅自统一。</li>
+    <li><strong>用所学参与在地问题。</strong>结合自己的专业训练，参与板栗林与梯田的节水、水土保持、土壤与产业数据整理等具体工作，把「返乡」落实为一件件可交付的小事，而不是一次性社会实践。</li>
+    <li><strong>持续建言与监督。</strong>通过政务公开渠道、人大代表联络渠道或课程调研报告，就红色资源活化、文保安防投入、村级规则透明化提出有依据的建议；对公共事务保持长期、克制、建设性的关注。</li>
+  </ol>
+  <p>这些事都不大，也不需要等「以后有能力了」再做。这六个坐标给我的教育，恰恰是「三条驴腿也能起步」——先做能做的那一亩田。</p>
+
+  <h2>七、资料来源</h2>
+  <p style="font-size:13.5px;color:var(--ink3)">以下为主要公开来源，检索日期 2026 年 12 月 2 日；完整链接亦见页面「资料与方法」视图。所有外链均为原始发布或权威转载页面，若失效可按标题与发布单位重新检索。</p>
+  <ol class="ref-list">
+    <li>中国青年网：《从单干到抱团，一个乡村里的"穷棒子社"树了啥？——再悟西铺"三条驴腿"的时代意义》，2024-01-01。</li>
+    <li>唐山劳动日报（记者回佳佳等）：《"穷棒子"精神薪火相传 续写西铺新篇章》，2025-11-07，新京报、腾讯新闻、唐山发布转载（含视频摄制与村史馆现场采访）。</li>
+    <li>中共遵化市委党校 侯世伟：《"穷棒子"精神：在新时代依然闪耀的精神火炬》，同上报道所附。</li>
+    <li>人民网：《"当代活愚公"的新传奇——来自燕山深处沙石峪村的故事》，2021-03-24（网易转载）。</li>
+    <li>澎湃新闻：《唐山大事记：1949—1959！》，沙石峪移山造田与《人民日报》通讯条目。</li>
+    <li>光明数字报：《沙石峪》，2018-04-01（纪录片、插曲与 1975 年连环画考）。</li>
+    <li>中国作家网：《青石板上的往事》（周恩来视察、"友谊田"与村规"带回一把土"）。</li>
+    <li>百度百科／搜狗百科／360百科：《沙石峪》（1971 年中央新闻纪录电影制片厂纪录片，段洪编导，主题歌《当代愚公换新天》）；优酷纪录片合集页（含《沙石峪》1971 年新影版 48:14 及插曲 02:16）。</li>
+    <li>新华社：《清东陵被盗系列案一审 11 人被判刑》，2017-07-26/27，国家文物局、中国新闻网转载。</li>
+    <li>央广网／《法制日报》：《揭清东陵被盗系列案详情 盗墓者各怀鬼胎"黑吃黑"》，2017-07-25（庭审细节、13 米、10 分钟、整改措施）。</li>
+    <li>国家文物局：《织牢织密文物安全的保护网》，2017-09-30；《清东陵：满韵清风 灵秀福地》，2020-02-20。</li>
+    <li>中国政府网：《〈中华人民共和国文物保护法〉学习宣传提纲》，2025-03-01；《国家文物局有关负责人就学习宣传贯彻新修订的文物保护法答记者问》，2025-03。</li>
+    <li>唐山市人民政府：《清东陵景区（5A）》，2025-05-22；中国网：《〈延禧攻略〉终极归宿……世界遗产清东陵》，2018-08-28。</li>
+    <li>河北省遵化市人民法院官网：《马兰峪法庭："1+3+N"模式助力诉源治理 多元解纷践行"枫桥经验"》，2024-04；《扎根基层"小法庭" 展现为民"大作为"》，2021-08；《清东陵环境资源与旅游巡回审判庭开展"以法之力 守护文遗"法治宣传活动》，2023-11；《共商良策，紧密协作，遵化法检合力提升品牌法庭建设水平》，2022-06。</li>
+    <li>唐山市中级人民法院：《遵化法院苏家洼法庭二道岭法律服务站揭牌成立》，2024-08。</li>
+    <li>遵化市人民政府：《满分！第一！这份"成绩单"不简单！》，2021-08；《小积分激活大治理！遵化解锁乡村治理"新密码"》，2026-09；《新华社点赞遵化！》，2021-04。</li>
+    <li>国际在线河北：《河北遵化："小积分"撬动乡村治理"大提升"》，2026-07-28；精神文明报：《遵化 时代新风拂面来 文明之花遍地开》。</li>
+    <li>地名与坐标：公开地名资料（西铺村、沙石峪村、二道岭村、遵化市人民法院）、清东陵地理条目（40.185747°N, 117.638961°E）。</li>
+  </ol>
+
+  <div class="sig">
+    <strong>声明：</strong>本报告与配套地图为课程作业，非官方发布。全部图文解读基于上述公开资料整理，引语均标注来源，未使用本人实地访谈或实景照片；场景插画为示意绘制；坐标为示意性定位，不作导航与测绘依据。如有事实出入，以原始发布单位与司法机关公开文书为准。<br>
+    制作：一名在外求学的遵化籍学生　｜　工具：单文件静态 HTML、Leaflet、内联 SVG　｜　托管：GitHub Pages
+  </div>
+</article>
+</section>
+
+<!-- ==================== 关于视图 ==================== -->
+<section id="view-about" class="view">
+<div class="about">
+  <h2>资料、方法与使用说明</h2>
+  <div class="hint">这一页是给老师和复查者看的：材料从哪来、坐标怎么定的、哪些话不是我说的。</div>
+
+  <div class="about-card">
+    <h3>一、调研伦理声明</h3>
+    <p>本作业为<strong>文献型桌面调研</strong>，未进行实地田野观察，未由本人完成访谈。所有「口述」内容均引自公开报道、纪录片与口述史节目中已有的采访，并逐条标注说话人、媒体与日期；未虚构人物、对话、现场照片与一手数据。六个点位的场景插画为内联 SVG 示意绘制，不是实景照片。作业要求中「可采访当地居民、录制口述史」为鼓励项，此处采用课程允许的公开资料替代路径，并在报告第三节与第六节说明了局限与后续补齐计划。</p>
+  </div>
+
+  <div class="about-card">
+    <h3>二、关于数字口径</h3>
+    <p>公开材料中存在多处互相冲突的数字，本页不做静默取舍，而是并列保留并标明出处：清东陵首批国保日期有 1961-03-04 与 1961-03-14 两说；沙石峪造田面积有 400 亩／500 亩／1200 亩／43 亩／73 层梯田等口径；来访国家与地区数量有 120 多个与 160 多个之别；志愿服务次数在同一年度两篇报道中分别为 1600 余次与 2400 余次。宣传性数字、回忆性口述、阶段统计与档案记载精度不同，引用时请连同出处一起读。</p>
+  </div>
+
+  <div class="about-card">
+    <h3>三、坐标与技术说明</h3>
+    <ul>
+      <li>点位坐标取自公开地名资料与公开地理条目：西铺村（约 40.188°N, 118.138°E）、沙石峪村（约 40.108°N, 118.048°E）、清东陵（40.185747°N, 117.638961°E）、遵化市人民法院（约 40.199°N, 117.948°E）、二道岭村（约 40.230°N, 117.955°E）、马兰峪法庭（按马兰峪镇示意定位）。</li>
+      <li>国内在线地图瓦片与公开坐标存在坐标体系差异，<strong>点位均为示意性标注，可能存在数百米偏移，不作导航、测绘与权属依据</strong>。每个点位提供「在高德地图中检索」外链以便复核。</li>
+      <li>底图使用 Leaflet + 公开中文瓦片；若 CDN 或瓦片服务不可用，页面自动切换为内置 SVG 示意底图，点位、连线与详情交互仍可正常使用。地图、报告、来源三视图均在同一文件中，无后端、无构建、无数据库。</li>
+      <li>音视频资料以「片名 + 制作单位 + 年份 + 跳转链接」形式列出，不内嵌第三方播放器、不转存受版权保护的影像；外链若失效可按片名重新检索。</li>
+    </ul>
+  </div>
+
+  <div class="about-card">
+    <h3>四、部署到 GitHub Pages</h3>
+    <p>把本文件重命名为 <code>index.html</code>，与 <code>调查报告.md</code> 一起推到仓库根目录；在仓库 <code>Settings → Pages</code> 中选择该分支与 <code>/ (root)</code>，保存后即可得到公开访问链接。<code>调查报告.md</code> 供单独提交或转 Word 使用；页面右上角「打印 / 存为 PDF」可直接把内置报告导出为 PDF。支持 <code>#p1</code>～<code>#p6</code> 形式的深链接分享，键盘 ← → 可切换点位，Esc 关闭详情。</p>
+  </div>
+
+  <div class="about-card">
+    <h3>五、主要来源链接</h3>
+    <ul>
+      <li><a href="https://news.youth.cn/jsxw/202401/t20240101_14998673.htm" target="_blank" rel="noopener">中国青年网 · 再悟西铺"三条驴腿"的时代意义</a></li>
+      <li><a href="https://www.bjnews.com.cn/detail/1762513031019491.html" target="_blank" rel="noopener">新京报 · "穷棒子"精神薪火相传 续写西铺新篇章</a></li>
+      <li><a href="https://www.163.com/dy/article/G5SEBSRI0514R9M0.html" target="_blank" rel="noopener">人民网 · "当代活愚公"的新传奇（沙石峪）</a></li>
+      <li><a href="https://epaper.gmw.cn/blqs/html/2018-04/01/nw.D110000blqs_20180401_1-04.htm" target="_blank" rel="noopener">光明数字报 · 沙石峪（纪录片与连环画）</a></li>
+      <li><a href="https://list.youku.com/albumlist/show/id_5251101.html" target="_blank" rel="noopener">优酷 · 纪录片《沙石峪》1971 年新影版（48:14）</a></li>
+      <li><a href="http://www.ncha.gov.cn/art/2017/7/27/art_1027_142856.html" target="_blank" rel="noopener">新华社／国家文物局 · 清东陵被盗系列案一审 11 人被判刑</a></li>
+      <li><a href="https://m.cnr.cn/news/20170725/t20170725_523867482.html" target="_blank" rel="noopener">央广网 · 揭清东陵被盗系列案详情（庭审细节）</a></li>
+      <li><a href="https://www.gov.cn/zhengce/202503/content_7009417.htm" target="_blank" rel="noopener">中国政府网 · 新修订文物保护法答记者问</a></li>
+      <li><a href="http://www.ncha.gov.cn/art/2020/2/20/art_1027_158853.html" target="_blank" rel="noopener">国家文物局 · 清东陵：满韵清风 灵秀福地</a></li>
+      <li><a href="https://tszhfy.hebeicourt.gov.cn/article/detail/2024/04/id/7882664.shtml" target="_blank" rel="noopener">遵化法院 · 马兰峪法庭"1+3+N"多元解纷</a></li>
+      <li><a href="https://tszhfy.hebeicourt.gov.cn/article/detail/2023/11/id/7637952.shtml" target="_blank" rel="noopener">遵化法院 · 清东陵巡回审判庭"以法之力 守护文遗"</a></li>
+      <li><a href="https://tszy.hebeicourt.gov.cn/article/detail/2024/08/id/8067220.shtml" target="_blank" rel="noopener">唐山中院 · 二道岭村法律服务站揭牌</a></li>
+      <li><a href="https://hebei.cri.cn/n/20260728/76839aae-214a-4323-a0d4-8518de19767e.html" target="_blank" rel="noopener">国际在线河北 · "小积分"撬动乡村治理"大提升"</a></li>
+      <li><a href="http://www.zunhua.gov.cn/zunhua/xiangzhenjiedao/20260909/1211636986.html" target="_blank" rel="noopener">遵化市政府 · 小积分激活大治理</a></li>
+    </ul>
+  </div>
+</div>
+</section>
+
+</main>
+
+<footer>燕山有信 · 遵化数字人文地图　｜　课程作业 · 非官方发布　｜　资料检索截至 2026 年 12 月　｜　坐标为示意性标注</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+/* ==================== 点位数据 ==================== */
+const POIS = [
+{
+  id:'p1', no:'01', dim:'moral', dimName:'道德文化传承',
+  name:'西铺村「穷棒子」村史馆',
+  place:'河北省唐山市遵化市建明镇西铺村（村委会院内）',
+  lat:40.1879, lng:118.1388, coord:'约 40.188°N, 118.138°E · 示意定位',
+  lede:'三条驴腿，办出了一个「整个国家的形象」。',
+  scene:'据公开报道整理：村史馆设在村委会院内，展品是老照片、旧农具和展墙上的文字。讲解员指着照片讲 23 户贫农怎样在冬闲徒步三十里打柴；馆外是硬化的入村路、板栗林和栗蘑大棚。同一片院子里，1952 年的「穷」和今天的产业并排摆着。',
+  facts:[
+    '1952 年 10 月 26 日晚，王国藩、杜奎等 23 户贫农在王荣家成立初级农业生产合作社，全部家当为 230 亩土地与「三条驴腿」（一头驴的四分之三使用权）。',
+    '社员冬闲徒步三十里打柴一个多月，换回 4 万多斤柴、卖了 430 多元；50 元生活贷款是合作社唯一一次向政府贷款。',
+    '1955 年事迹收入《中国农村的社会主义高潮》，毛泽东撰写按语，誉其为「我们整个国家的形象」。',
+    '今：讲解员秦素芳；23 户后代杜合军 2018 年回村任党支部书记；村民王德富发展栗蘑种植与榨油；全村京东板栗 3000 余亩、年产 900 吨、产值 1000 余万元。'
+  ],
+  analysis:[
+    ['传统美德是一种生存策略', '当单干无法抵御灾害，最穷的 23 户把仅有生产资料凑到一起，靠的是彼此可信与不丢下任何一户。「信」与「义」在这里不是训诫，而是组织方式的副产品。'],
+    ['革命道德的当代转化', '精神从展板走进产业与家教才算活下来：杜合军回村、王德富种栗蘑、赵晶晶把「艰苦奋斗」讲给孩子。对应社会主义核心价值观中的「富强」「敬业」「友善」。'],
+    ['一点态度：别把「穷」浪漫化', '值得继承的不是贫困，而是约束条件下「组织起来、不等不靠」的主体性。今天再讲三条驴腿，重点应落在合作社、订单农业、林下经济这些制度创新上。']
+  ],
+  quote:{text:'我父亲常年给地主扛长活、打短工，但是家底子太薄，一年四季填不饱肚子。穷到啥份上？全家只有一条裤子，谁出门谁穿！',by:'邵坤（「穷棒子社」23 户贫农后代），据中国青年网 2024-01-01、唐山劳动日报 2025-11-07',src:'公开报道中的既有采访，非本人访谈'},
+  media:[
+    {kind:'图文报道',title:'从单干到抱团，一个乡村里的「穷棒子社」树了啥？',url:'https://news.youth.cn/jsxw/202401/t20240101_14998673.htm',note:'中国青年网，含 1952 年成立合作社资料片说明'},
+    {kind:'视频报道',title:'「穷棒子」精神薪火相传 续写西铺新篇章',url:'https://www.bjnews.com.cn/detail/1762513031019491.html',note:'唐山劳动日报记者回佳佳等采制，含村史馆现场采访与图片'}
+  ],
+  sources:[
+    ['中国青年网，2024-01-01','https://news.youth.cn/jsxw/202401/t20240101_14998673.htm'],
+    ['唐山劳动日报／新京报，2025-11-07','https://www.bjnews.com.cn/detail/1762513031019491.html'],
+    ['腾讯新闻转载（含全篇与记者手记）','https://news.qq.com/rain/a/20251107A03G0R00']
+  ],
+  values:['富强','敬业','友善','诚信'],
+  challenge:'讲述者、讲述方式与受众长期不变，红色精神容易退化成打卡背景；高龄亲历者的口述是不可逆资源。'
+},
+{
+  id:'p2', no:'02', dim:'moral', dimName:'道德文化传承',
+  name:'沙石峪「万里千担一亩田」纪念碑',
+  place:'河北省唐山市遵化市新店子镇沙石峪村北山',
+  lat:40.1075, lng:118.0475, coord:'约 40.108°N, 118.048°E · 示意定位',
+  lede:'一亩田，万里路；一把土，一条村规。',
+  scene:'据公开报道整理：北山坡上竖着一块并不精琢的石碑，刻「万里千担一亩田，青石板上创高产」十四个朱红大字。碑下是层层梯田与葡萄藤。2021 年，75 岁的村民李凤忠在田里用树枝写下村名，把「沙石峪」三个字拆开来讲。',
+  facts:[
+    '1957 年 12 月 18 日晚，村党支部组织 80 多名青年上山开荒；老支书张贵顺带人算账：垫一尺厚土，一亩至少 1000 担，一担往返 10 里，故称「万里千担一亩田」。',
+    '1962 年 6 月 27 日《人民日报》头版刊发新华社记者东生长篇通讯《看愚公怎样移山》；1971 年中央新闻纪录电影制片厂摄制彩色纪录片《沙石峪》（段洪编导，主题歌《当代愚公换新天》，作曲高潮），记录 1957—1970 年累计交售粮食 52 万斤。',
+    '周恩来总理于 1966 年 4 月 29 日、1967 年 2 月 5 日两次到访，称沙石峪人为「当代活愚公」「中国北方农业的一面旗帜」，并提出「以后凡来这里参观的，都务必带一包土来」，后有「友谊田」「友谊树」。',
+    '村规「出门入户不空手，回来带回一把土」；今为葡萄专业村与乡村旅游地。'
+  ],
+  analysis:[
+    ['一把土里的公共伦理', '「带回一把土」把资源的再生产写进每个人的日常动线，是「勤俭」从私德转为公德、「礼」从仪式转为自治规范的样本。土地伦理不需要口号，一条村规就够了。'],
+    ['科学思维：数字口径的裂缝', '公开材料里造田面积有 400 亩、500 亩、1200 亩、43 亩、73 层梯田等多个口径，来访国家有 120 多个／160 多个之别。宣传数字、回忆口述与档案记载精度不同——做数字人文，第一步是给每个数字标上出处，而不是急着上图。'],
+    ['一点态度：从「征服自然」到「与山共处」', '愚公叙事今天不该再被理解为战天斗地。从向石头要地到葡萄专业村、水土保持与乡村旅游，是人与山地关系从对抗走向共处，对应「和谐」「文明」。']
+  ],
+  quote:{text:'咋念？这拆开从前往后念，是「水少石头多，山上少谷子」，从后往前念，是「谷子堆成山，石少变水田」。',by:'李凤忠（75 岁村民），据人民网 2021-03-24',src:'公开报道中的既有采访，非本人访谈'},
+  media:[
+    {kind:'纪录片',title:'《沙石峪》（1971，中央新闻纪录电影制片厂，48:14）',url:'https://list.youku.com/albumlist/show/id_5251101.html',note:'优酷纪录片合集；若链接失效可按片名与「新影 1971」检索'},
+    {kind:'影像/音乐',title:'《当代愚公换新天》——纪录片《沙石峪》主题歌（02:16）',url:'https://list.youku.com/albumlist/show/id_2100134.html',note:'优酷「新闻记录」合集，作曲高潮'},
+    {kind:'图文报道',title:'「当代活愚公」的新传奇——来自燕山深处沙石峪村的故事',url:'https://www.163.com/dy/article/G5SEBSRI0514R9M0.html',note:'人民网 2021-03-24，含李凤忠现场采访'},
+    {kind:'文献',title:'光明数字报《沙石峪》：纪录片、插曲与 1975 年连环画',url:'https://epaper.gmw.cn/blqs/html/2018-04/01/nw.D110000blqs_20180401_1-04.htm',note:'连环画 134 幅、首版 100 万册'}
+  ],
+  sources:[
+    ['人民网，2021-03-24','https://www.163.com/dy/article/G5SEBSRI0514R9M0.html'],
+    ['澎湃新闻 · 唐山大事记 1949—1959','https://m.thepaper.cn/baijiahao_4210989'],
+    ['中国作家网 · 青石板上的往事','https://vip.chinawriter.com.cn/member/jdzhangxz/viewarchives_351023.html'],
+    ['光明数字报 · 沙石峪','https://epaper.gmw.cn/blqs/html/2018-04/01/nw.D110000blqs_20180401_1-04.htm']
+  ],
+  values:['和谐','文明','敬业'],
+  challenge:'口述主体高龄化；「战天斗地」的叙事框架与生态文明语境之间需要一次诚实的转译。'
+},
+{
+  id:'p3', no:'03', dim:'moral', dimName:'道德文化传承',
+  name:'清东陵 · 孝陵神道',
+  place:'河北省唐山市遵化市马兰峪镇昌瑞山南麓',
+  lat:40.1857, lng:117.6390, coord:'40.185747°N, 117.638961°E · 公开地理条目',
+  lede:'慎终追远，把前人的东西完整交给后人。',
+  scene:'据国家文物局与景区资料整理：以顺治帝孝陵为中心，15 座陵寝按辈分依山势呈扇形排列，神道、石牌坊、龙凤门与石像生沿中轴展开。陵区约 80 平方公里，建筑与山川被组织进同一套秩序里。',
+  facts:[
+    '1961 年 3 月列为首批全国重点文物保护单位（编号 1-179；日期另有 3 月 4 日／3 月 14 日两说），2000 年 11 月 30 日作为「明清皇家陵寝」列入《世界遗产名录》，2015 年 10 月获评 5A 级景区。',
+    '陵区约 80 平方公里，共有 15 座陵寝：5 座帝陵、4 座后陵、5 座妃园寝、1 座公主园寝，葬 161 人。',
+    '国家文物局：中国先民有「祭祀祖先，慎终追远」的传统，讲究敬天法祖、注重孝道人伦；陵寝布局是伦理秩序的空间化。',
+    '历史上多次遭盗：1928 年孙殿英盗案规模最大，1952 年前亦多次被抢掠，2015 年再次发生温僖贵妃墓被盗案。'
+  ],
+  analysis:[
+    ['「孝」被扩展为代际责任', '今天保护陵寝，保护的不是帝王权威，而是「我们有责任把前人的东西完整交给后人」这一公共伦理。慎终追远因此不是迷信，是一种跨越代际的公共托付。'],
+    ['从德到法的接口', '单靠一个「敬」字守不住 80 平方公里。反复发生的盗案说明：道德自觉必须外化为制度、预算与技术。这一点直接把叙事推向 04 号点位——遵化市人民法院。'],
+    ['一点态度：景区还是公共信托', '世界遗产的公共性意味着每位游客既是受托人也是监督者，而不只是消费者。把遗产只当「门票经济」，是对「让文物活起来」的窄化。']
+  ],
+  quote:{text:'中国的先民有着「祭祀祖先，慎终追远」的传统观念，讲究敬天法祖，注重孝道人伦。',by:'国家文物局《清东陵：满韵清风 灵秀福地》，2020-02-20',src:'文献引语，非访谈'},
+  media:[
+    {kind:'图文/图片',title:'国家文物局 · 清东陵：满韵清风 灵秀福地',url:'http://www.ncha.gov.cn/art/2020/2/20/art_1027_158853.html',note:'含孝陵龙凤门、七孔桥等实景图片'},
+    {kind:'官方介绍',title:'唐山市人民政府 · 清东陵景区（5A）',url:'https://www.tangshan.gov.cn/zhuzhan/wwgj/20250522/1581755.html',note:'陵寝构成与申遗时间'}
+  ],
+  sources:[
+    ['国家文物局，2020-02-20','http://www.ncha.gov.cn/art/2020/2/20/art_1027_158853.html'],
+    ['唐山市人民政府，2025-05-22','https://www.tangshan.gov.cn/zhuzhan/wwgj/20250522/1581755.html'],
+    ['中国网 · 世界遗产清东陵，2018-08-28','https://www.china.com.cn/guoqing/2018-08/28/content_60498901.htm']
+  ],
+  values:['文明','和谐'],
+  challenge:'世界遗产保护与旅游开发之间始终存在张力；新修订《文物保护法》明确「基本建设、旅游发展必须把文物保护放在第一位」。'
+},
+{
+  id:'p4', no:'04', dim:'law', dimName:'法治建设实践',
+  name:'遵化市人民法院 · 清东陵被盗案一审',
+  place:'河北省唐山市遵化市建明西街（西三里镇）',
+  lat:40.1986, lng:117.9479, coord:'约 40.199°N, 117.948°E · 示意定位',
+  lede:'13 米、10 分钟，和一部被改写的法律。',
+  scene:'据判决书公开报道整理：2015 年 10 月的十个夜晚，盗洞在距巡更点 13 米处一点点向地宫推进；巡更棒按时刷过 12 个触点，每次约十分钟。两年后的法庭上，被告席坐着盗掘者，也坐着未尽到看护责任的管理者。',
+  facts:[
+    '2015 年 10 月，清东陵景妃园寝温僖贵妃墓被盗，团伙连续约十天夜间盗掘，盗出 30 余件文物，其中 25 件为清康熙年间三级文物，后悉数追回；国家文物局约谈唐山市、遵化市政府及清东陵管委会。',
+    '2017 年 7 月遵化市法院一审：梁成刚犯盗掘古墓葬罪等判有期徒刑 14 年 9 个月并处罚金 10 万元；9 人获刑 11 年至 14 年 9 个月；毛某等 4 人犯失职造成珍贵文物损毁罪，高某、赵某各判 2 年，杨某、毛某免予刑事处罚。',
+    '庭审披露：盗洞距最近巡更点直线仅 13 米；12 个巡更触点每次约 10 分钟刷完；当时 2 名警卫 24 小时轮班，无照明、技防与犬防。整改后警卫增至 8 人、双人 8 小时工作制、加装照明与摄像监控、增配警犬。',
+    '制度升级：新修订《文物保护法》2024-11-08 通过、2025-03-01 施行，由 8 章 80 条增至 8 章 101 条，新增「先调查后建设」「先考古后出让」、最小干预原则、明确检察院文物保护公益诉讼，单位罚款上限由 50 万元提高至 1000 万元。',
+    '前端守护：遵化法院设「清东陵环境资源和旅游巡回审判庭」，2023-11 进景区开展「以法之力 守护文遗」普法；2022 年起法检协作，检察官入驻法庭参与支持起诉、检察监督与公益诉讼。'
+  ],
+  analysis:[
+    ['法治精神的两个侧面', '既罚当其罪、追究盗掘者，也追究「失职造成珍贵文物损毁」——法律不只惩罚作恶，也要求受托者尽职。这是权利义务相统一最具体的样子，对应「公正」「法治」。'],
+    ['从「人防」到「制度防」', '13 米与 10 分钟比刑期更值得记住：问题不是某个人偷懒，而是制度空转——巡更被简化成刷触点。真正的进步是把教训固化成法条与预算，形成「惩戒—整改—立法—前端预防」闭环。'],
+    ['一点态度：成效该怎么衡量', '法治的成效不该只用「判了多少人」衡量，而要看「下一次会不会发生」。对青年而言，认真读完一份公开判决书，比背十遍「全面依法治国」更接近法治精神本身。']
+  ],
+  quote:{text:'如果被盗前采取这些措施的话，被盗事件就有可能不会发生。',by:'被告人杨某在法庭上的陈述，据央广网／《法制日报》2017-07-25',src:'公开庭审报道中的既有引述，非本人访谈'},
+  media:[
+    {kind:'判决报道',title:'新华社：清东陵被盗系列案一审 11 人被判刑',url:'http://www.ncha.gov.cn/art/2017/7/27/art_1027_142856.html',note:'国家文物局转载，罪名与刑期权威来源'},
+    {kind:'庭审纪实',title:'揭清东陵被盗系列案详情 盗墓者各怀鬼胎「黑吃黑」',url:'https://m.cnr.cn/news/20170725/t20170725_523867482.html',note:'央广网转《法制日报》，含 13 米、10 分钟与整改细节'},
+    {kind:'视频',title:'中国新闻网：河北清东陵被盗系列案一审判决 11 人获刑',url:'https://www.chinanews.com.cn/sh/2017/07-26/8288304.shtml',note:'页面含央视「乾隆慈禧等清室棺椁抢救性修复」视频'},
+    {kind:'法条解读',title:'国家文物局负责人就新修订文物保护法答记者问',url:'https://www.gov.cn/zhengce/202503/content_7009417.htm',note:'中国政府网，2025-03，公益诉讼与处罚额度'}
+  ],
+  sources:[
+    ['新华社／国家文物局，2017-07-27','http://www.ncha.gov.cn/art/2017/7/27/art_1027_142856.html'],
+    ['央广网／法制日报，2017-07-25','https://m.cnr.cn/news/20170725/t20170725_523867482.html'],
+    ['中国新闻网，2017-07-26','https://www.chinanews.com.cn/sh/2017/07-26/8288304.shtml'],
+    ['国家文物局，2017-09-30','http://www.ncha.gov.cn/art/2017/9/30/art_2048_145286.html'],
+    ['中国政府网，2025-03','https://www.gov.cn/zhengce/202503/content_7009417.htm']
+  ],
+  values:['法治','公正','敬业'],
+  challenge:'流程齐全不等于实质有效；制度设计必须回答「谁在看、看什么、看了会不会有反应」。'
+},
+{
+  id:'p5', no:'05', dim:'law', dimName:'法治建设实践',
+  name:'马兰峪人民法庭 · 「1+3+N」多元解纷',
+  place:'河北省唐山市遵化市马兰峪镇（清东陵法庭）',
+  lat:40.2050, lng:117.6550, coord:'按马兰峪镇示意定位 · 非测绘坐标',
+  lede:'让公平正义变得「够得着」。',
+  scene:'据遵化法院公开报道整理：一起河荒地租赁引发的连环案里，法庭、乡政府、派出所和村委会坐到了一起；另一起姐弟继承纠纷中，法官释法、村主任讲村规民约与风土人情，五次沟通后当场分割、当场履行。',
+  facts:[
+    '2024 年，马兰峪法庭依托「1+3+N」多元解纷机制，联合东陵满族乡政府、派出所，化解李某、田某因村委会误判合同到期提前转租河荒地引发的排除妨害、赔偿损失连环案。',
+    '机制构成：以乡镇党委政府为核心，法庭庭长、派出所所长、司法所所长「三长」为中心，人民调解委员会、村委会、商会、乡贤、网格员等为补充；法庭曾向辖区四个乡镇党委政府发出建议函推动落地。',
+    '另案：姐弟三人继承纠纷，法官邀请村主任参与，结合《民法典》继承规则与村规民约，五次协调后达成调解并当场履行。',
+    '2021 年公开数据：遵化法院 11 个基层法庭五年受理民商事案件 13783 件、审结 13018 件，占全院民事案件 48.02%；累计诉前化解 11000 余件；法官年人均办案近 200 件。',
+    '2022 年 5 月 31 日法检共商品牌法庭建设，检察官入驻法庭开展支持起诉、检察监督与公益诉讼。'
+  ],
+  analysis:[
+    ['权利保障的可及性', '对普通农户，打官司的成本不只是钱，还有时间、路费与邻里关系的永久损耗。把纠纷吸附在家门口，是公平正义在「够得着」这一维度上的进步。'],
+    ['法、理、情的制度化分工', '法官释明国家法，村主任提供村规民约与地方性知识——不是和稀泥，而是让两套规范各司其职，对应「公正」「法治」「和谐」。这正是新时代「枫桥经验」在县域的具体形态。'],
+    ['一点态度：调解优先的边界', '诉前化解 11000 余件是成绩，但调解优先不能变成压案不立，效率不能覆盖当事人的程序权利。成绩单要有「调不成即判」的兜底才完整。']
+  ],
+  quote:{text:'努力做到「小事不出村，大事不出镇，矛盾不上交」，将矛盾纠纷吸附在「家门口」，化于未发、止于萌芽。',by:'遵化市人民法院马兰峪法庭，据河北法院网 2024-04',src:'机构公开表述，非访谈'},
+  media:[
+    {kind:'案例报道',title:'马兰峪法庭：「1+3+N」模式助力诉源治理 多元解纷践行「枫桥经验」',url:'https://tszhfy.hebeicourt.gov.cn/article/detail/2024/04/id/7882664.shtml',note:'遵化法院官网，2024-04'},
+    {kind:'数据报道',title:'扎根基层「小法庭」 展现为民「大作为」',url:'https://tszhfy.hebeicourt.gov.cn/article/detail/2021/08/id/6210602.shtml',note:'11 个法庭五年办案与诉前化解数据'},
+    {kind:'普法报道',title:'满分！第一！这份「成绩单」不简单！',url:'http://www.zunhua.gov.cn/zunhua/zunhuayaowen/20210818/1222467.html',note:'遵化市人民政府 2021-08；含 11 个基层法庭普法进乡镇、进校园及《政法时空》民法典解读'}
+  ],
+  sources:[
+    ['遵化市人民法院，2024-04','https://tszhfy.hebeicourt.gov.cn/article/detail/2024/04/id/7882664.shtml'],
+    ['遵化市人民法院，2021-08','https://tszhfy.hebeicourt.gov.cn/article/detail/2021/08/id/6210602.shtml'],
+    ['遵化市人民政府，2021-08','http://www.zunhua.gov.cn/zunhua/zunhuayaowen/20210818/1222467.html'],
+    ['遵化市人民法院，2022-06','https://tszhfy.hebeicourt.gov.cn/article/detail/2022/06/id/6742060.shtml']
+  ],
+  values:['公正','法治','和谐'],
+  challenge:'需防止「调不成也不判」；基层法庭案多人少（年人均近 200 件）下的调解质量如何持续保证。'
+},
+{
+  id:'p6', no:'06', dim:'law', dimName:'法治建设实践',
+  name:'二道岭村 · 法律服务站与积分制村规民约',
+  place:'河北省唐山市遵化市苏家洼镇二道岭村村委会',
+  lat:40.2302, lng:117.9546, coord:'约 40.230°N, 117.955°E · 示意定位',
+  lede:'当「软倡议」变成「硬约束」。',
+  scene:'据唐山中院与遵化市政府报道整理：法律服务站就设在村委会，墙上公布着法官姓名和电话；同一面墙的另一侧，是月度更新的积分榜——红白事简办、庭院整洁、帮邻里干活都能攒分，可到村级兑换点换生活用品。',
+  facts:[
+    '2024 年 8 月，遵化法院苏家洼法庭驻二道岭村法律服务站在村委会揭牌：1 名员额法官、1 名法官助理、1 名村委会常驻调解员；公布干警姓名与联系方式，可电话咨询、约「上门」调解；揭牌当日发放自制普法宣传单，现场释法解惑 10 余人次。',
+    '2026 年报道：遵化市委社会工作部推行党建促乡村治理积分制，把遵守村规民约、简办红白喜事、孝老爱亲、志愿服务设为加分项，对铺张浪费、厚葬薄养、封建迷信设扣分；村民凭服务时长与成效量化积分，到村级兑换点换取生活用品。',
+    '东祁尔庄村红白理事会会长马保合：「积分制让村规民约从『软倡议』变成了『硬约束』」；二道岭村党支部书记靳长东、支部委员张红宾、村民肖海接受采访。',
+    '公开数据：全市 648 支村级志愿服务队一年内累计开展志愿服务 1600 余次（2026-07 口径）／2400 余次（2026-09 口径）；近 12 万名注册志愿者、748 支注册志愿服务队、37 个新时代文明实践中心（所、站）。'
+  ],
+  analysis:[
+    ['三治融合的最小单元', '法庭把司法资源沉到村委会，积分制把道德要求转成可记录的公共规则：法治提供边界与兜底，德治提供价值内容，自治提供执行载体。「文明」「和谐」「友善」在这里是积分榜和一次上门调解。'],
+    ['「硬约束」的另一面', '把孝老爱亲、简办红白事量化成分数，效率高，却可能把德行简化为绩效、把邻里互助变成相互打分。好的治理要给「不积分的善意」留位置，也要让积分规则本身公开、可查询、可申诉。'],
+    ['离青年最近的一个坐标', '这里恰好是「我能做什么」的落点：帮村里把积分规则做成可视化公开页、把普法宣传单改成短视频、把二道岭与西铺的口述史做成可检索档案。']
+  ],
+  quote:{text:'积分制让村规民约从「软倡议」变成了「硬约束」。',by:'马保合（崔家庄镇东祁尔庄村红白理事会会长），据国际在线河北 2026-07-28',src:'公开报道中的既有采访，非本人访谈'},
+  media:[
+    {kind:'官方报道',title:'遵化法院苏家洼法庭二道岭法律服务站揭牌成立',url:'https://tszy.hebeicourt.gov.cn/article/detail/2024/08/id/8067220.shtml',note:'唐山市中级人民法院，2024-08'},
+    {kind:'一线采访',title:'河北遵化：「小积分」撬动乡村治理「大提升」',url:'https://hebei.cri.cn/n/20260728/76839aae-214a-4323-a0d4-8518de19767e.html',note:'国际在线河北，含村干部与村民采访、现场图片'},
+    {kind:'官方报道',title:'小积分激活大治理！遵化解锁乡村治理「新密码」',url:'http://www.zunhua.gov.cn/zunhua/xiangzhenjiedao/20260909/1211636986.html',note:'遵化市人民政府，2026-09'}
+  ],
+  sources:[
+    ['唐山市中级人民法院，2024-08','https://tszy.hebeicourt.gov.cn/article/detail/2024/08/id/8067220.shtml'],
+    ['国际在线河北，2026-07-28','https://hebei.cri.cn/n/20260728/76839aae-214a-4323-a0d4-8518de19767e.html'],
+    ['遵化市人民政府，2026-09','http://www.zunhua.gov.cn/zunhua/xiangzhenjiedao/20260909/1211636986.html'],
+    ['精神文明报 · 遵化 时代新风拂面来','https://www.jswmb.cn/article/9030/47969.html']
+  ],
+  values:['文明','和谐','友善','平等'],
+  challenge:'积分制可能把德行简化为分数；规则公开、可查询、可申诉是下一步需要补上的一环。'
+}
+];
+
+/* ==================== 内联 SVG 场景插画 ==================== */
+function illustration(id){
+  const W='<svg class="illus" viewBox="0 0 480 170" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="点位示意插画">';
+  const common='<rect width="480" height="170" fill="none"/>';
+  const hill='<path d="M0 138 Q90 96 170 128 T330 112 T480 132 L480 170 L0 170Z" fill="#e7dcc4" opacity=".75"/>';
+  const sky='<circle cx="410" cy="34" r="17" fill="#e8cf9c" opacity=".8"/>';
+  const art={
+    p1: hill+sky+'<g stroke="#8a7350" fill="none" stroke-width="2"><path d="M60 132 L60 74 L150 74 L150 132Z"/><path d="M60 74 L105 52 L150 74"/><rect x="88" y="96" width="34" height="36"/><path d="M172 132 L172 88 L236 88 L236 132"/></g><g stroke="#a63d2b" fill="none" stroke-width="2.4"><path d="M272 126 q10 -26 34 -26 q14 0 20 14 l10 0 l6 12"/><path d="M278 126 l-4 12 M296 126 l0 12 M318 126 l4 12 M334 126 l2 10"/><circle cx="268" cy="112" r="3" fill="#a63d2b"/></g><text x="352" y="112" font-size="13" fill="#8a7350" font-family="serif">三条驴腿</text>',
+    p2: hill+sky+'<g stroke="#8a7350" fill="none" stroke-width="2"><path d="M0 150 Q120 118 240 132 T480 118"/><path d="M0 132 Q120 100 240 114 T480 100"/><path d="M0 114 Q120 82 240 96 T480 82"/></g><g stroke="#a63d2b" fill="none" stroke-width="2.2"><path d="M196 52 L196 108 M184 60 L208 60 M184 60 L178 74 M208 60 L214 74"/><rect x="176" y="108" width="40" height="14" fill="#f0e2c6"/></g><text x="230" y="86" font-size="13" fill="#8a7350" font-family="serif">一亩田 · 万里路</text><path d="M300 128 l40 -14 l8 18 l-40 14Z" fill="#d8c6a4" stroke="#8a7350" stroke-width="1.5"/><text x="308" y="132" font-size="11" fill="#7a5a3a" font-family="serif">青石板</text>',
+    p3: hill+sky+'<g stroke="#8a7350" fill="none" stroke-width="2"><path d="M40 140 L40 60 L120 60 L120 140 M40 60 L80 40 L120 60"/><path d="M150 140 L150 78 L220 78 L220 140 M150 78 L185 60 L220 78"/><path d="M0 152 L480 152"/></g><g fill="#cbbb9c" stroke="#8a7350" stroke-width="1.6"><rect x="252" y="104" width="14" height="36"/><circle cx="259" cy="98" r="8"/><rect x="300" y="104" width="14" height="36"/><circle cx="307" cy="98" r="8"/></g><text x="340" y="122" font-size="13" fill="#8a7350" font-family="serif">神道 · 石像生</text>',
+    p4: hill+sky+'<g stroke="#2b5878" fill="none" stroke-width="2"><path d="M60 140 L60 66 L200 66 L200 140 M60 66 L130 44 L200 66"/><path d="M90 66 L90 140 M170 66 L170 140"/><path d="M112 100 L148 100"/></g><g stroke="#2b5878" fill="none" stroke-width="2.6"><path d="M300 132 L300 82 M284 96 L316 96 M284 96 L278 110 M316 96 L322 110"/><rect x="272" y="130" width="56" height="9" fill="#d6e0e8"/></g><text x="336" y="106" font-size="12" fill="#2b5878" font-family="serif">判决 · 整改 · 立法</text><path d="M228 96 L262 96" stroke="#b08d57" stroke-width="2" stroke-dasharray="4 4"/>',
+    p5: hill+sky+'<g stroke="#2b5878" fill="none" stroke-width="2"><path d="M40 138 L40 70 L170 70 L170 138 M40 70 L105 50 L170 70"/><rect x="92" y="98" width="26" height="40"/></g><g stroke="#2b5878" fill="none" stroke-width="2.2"><circle cx="248" cy="92" r="15"/><path d="M236 116 q12 -10 24 0"/><circle cx="330" cy="92" r="15"/><path d="M318 116 q12 -10 24 0"/><path d="M266 106 L312 106"/></g><path d="M280 106 l9 -7 l9 7" stroke="#b08d57" stroke-width="2.2" fill="none"/><text x="356" y="104" font-size="12" fill="#2b5878" font-family="serif">1+3+N</text>',
+    p6: hill+sky+'<g stroke="#2b5878" fill="none" stroke-width="2"><path d="M40 138 L40 76 L180 76 L180 138 M40 76 L110 56 L180 76"/><rect x="82" y="100" width="56" height="38"/></g><g stroke="#8a7350" fill="none" stroke-width="1.6"><path d="M88 110 L132 110 M88 119 L132 119 M88 128 L118 128"/></g><g fill="#b08d57"><circle cx="98" cy="110" r="2.4"/><circle cx="98" cy="119" r="2.4"/><circle cx="98" cy="128" r="2.4"/></g><g stroke="#b08d57" fill="none" stroke-width="2"><circle cx="300" cy="104" r="22"/><path d="M300 90 L300 104 L311 111"/></g><text x="336" y="110" font-size="12" fill="#2b5878" font-family="serif">积分 · 公示</text>'
+  };
+  return W+common+(art[id]||'')+'</svg>';
+}
+
+/* ==================== 视图切换 ==================== */
+function setView(v){
+  document.querySelectorAll('.view').forEach(function(s){s.classList.remove('active')});
+  document.getElementById('view-'+v).classList.add('active');
+  document.querySelectorAll('.tab').forEach(function(t){t.classList.toggle('active',t.dataset.view===v)});
+  window.scrollTo(0,0);
+}
+document.querySelectorAll('.tab').forEach(function(t){t.addEventListener('click',function(){setView(t.dataset.view)})});
+document.getElementById('printBtn').addEventListener('click',function(){
+  setView('report');
+  setTimeout(function(){window.print()},160);
+});
+
+/* ==================== 侧栏列表 ==================== */
+let filter='all', current=null;
+const listEl=document.getElementById('poiList');
+function renderList(){
+  listEl.innerHTML='';
+  POIS.filter(function(p){return filter==='all'||p.dim===filter}).forEach(function(p){
+    var li=document.createElement('li');
+    li.className='poi-item '+p.dim+(current===p.id?' active':'');
+    li.dataset.id=p.id;
+    li.innerHTML='<div class="poi-no">'+p.no+'</div><div class="poi-body"><span class="poi-tag">'+p.dimName+'</span><div class="poi-name">'+p.name+'</div><div class="poi-lede">'+p.lede+'</div></div>';
+    li.addEventListener('click',function(){openPoi(p.id,true)});
+    listEl.appendChild(li);
+  });
+}
+document.querySelectorAll('.chip').forEach(function(c){
+  c.addEventListener('click',function(){
+    filter=c.dataset.filter;
+    document.querySelectorAll('.chip').forEach(function(x){x.className='chip'+(x===c?' on':'')});
+    c.classList.add(filter==='moral'?'m':filter==='law'?'l':'');
+    renderList();
+    applyFilterToMap();
+  });
+});
+
+/* ==================== 详情抽屉 ==================== */
+const detail=document.getElementById('detail'), inner=document.getElementById('detailInner');
+function esc(s){return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')}
+function openPoi(id,fromList){
+  var p=POIS.find(function(x){return x.id===id});
+  if(!p)return;
+  current=id;
+  renderList();
+  var idx=POIS.indexOf(p);
+  var html='';
+  html+='<button class="detail-close" id="closeDetail" aria-label="关闭">×</button>';
+  html+='<div class="detail-kicker"><span class="k-no" style="color:'+(p.dim==='moral'?'var(--moral)':'var(--law)')+'">'+p.no+'</span><span>'+p.dimName.toUpperCase()+'　·　'+p.dimName+'</span></div>';
+  html+='<h3>'+esc(p.name)+'</h3>';
+  html+='<div class="place">'+esc(p.place)+'</div><div class="coord">'+esc(p.coord)+'　｜　示意性定位，不作导航依据</div>';
+  html+='<p class="lede">'+esc(p.lede)+'</p>';
+  html+=illustration(p.id);
+  html+='<div class="illus-cap">场景插画为示意绘制，非实景照片</div>';
+  html+='<div class="sec"><h4>现场速写</h4><p>'+esc(p.scene)+'</p></div>';
+  html+='<div class="sec"><h4>关键事实</h4><ul class="fact-list">'+p.facts.map(function(f){return '<li>'+esc(f)+'</li>'}).join('')+'</ul></div>';
+  html+='<div class="sec"><h4>深度解读</h4>'+p.analysis.map(function(a){return '<p><strong>'+esc(a[0])+'。</strong>'+esc(a[1])+'</p>'}).join('')+'</div>';
+  html+='<div class="sec"><h4>口述与引语</h4><blockquote>“'+esc(p.quote.text)+'”<cite>—— '+esc(p.quote.by)+'；'+esc(p.quote.src)+'</cite></blockquote></div>';
+  html+='<div class="sec"><h4>影像与延伸资料</h4><ul class="media-list">'+p.media.map(function(m){return '<li><span class="kind">'+esc(m.kind)+'</span><a href="'+esc(m.url)+'" target="_blank" rel="noopener">'+esc(m.title)+'</a><span class="note">'+esc(m.note)+'</span></li>'}).join('')+'</ul></div>';
+  html+='<div class="sec"><h4>价值关键词</h4><div class="value-tags">'+p.values.map(function(v){return '<span>'+esc(v)+'</span>'}).join('')+'</div><p style="margin-top:10px"><strong>留给青年的追问：</strong>'+esc(p.challenge)+'</p></div>';
+  html+='<div class="sec"><h4>资料来源</h4><ul class="src-list">'+p.sources.map(function(s){return '<li><a href="'+esc(s[1])+'" target="_blank" rel="noopener">'+esc(s[0])+'</a></li>'}).join('')+'</ul>';
+  html+='<a class="amap-link" href="https://uri.amap.com/search?keyword='+encodeURIComponent(p.name+' 遵化')+'" target="_blank" rel="noopener">在高德地图中检索该地点 →</a></div>';
+  html+='<div class="detail-nav"><button id="prevPoi" '+(idx===0?'disabled':'')+'>← 上一处</button><button id="nextPoi" '+(idx===POIS.length-1?'disabled':'')+'>下一处 →</button></div>';
+  inner.innerHTML=html;
+  detail.hidden=false;
+  requestAnimationFrame(function(){detail.classList.add('open')});
+  document.getElementById('closeDetail').addEventListener('click',closeDetail);
+  document.getElementById('prevPoi').addEventListener('click',function(){if(idx>0)openPoi(POIS[idx-1].id,true)});
+  document.getElementById('nextPoi').addEventListener('click',function(){if(idx<POIS.length-1)openPoi(POIS[idx+1].id,true)});
+  if(window.mapReady){
+    if(markers[p.id]&&!map.hasLayer(markers[p.id]))markers[p.id].addTo(map);
+    focusMarker(p);
+  }
+  if(window.svgReady)highlightSvg(p.id);
+  if(fromList)try{history.replaceState(null,'','#'+id)}catch(e){}
+  inner.scrollTop=0;
+}
+function closeDetail(){
+  detail.classList.remove('open');
+  current=null;renderList();
+  setTimeout(function(){if(!detail.classList.contains('open'))detail.hidden=true},300);
+  if(window.mapReady)clearMarkerFocus();
+  try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+}
+
+/* ==================== Leaflet 地图 ==================== */
+var markers={}, map=null, poly=null;
+function applyFilterToMap(){
+  if(!window.mapReady)return;
+  POIS.forEach(function(p){
+    var m=markers[p.id], vis=(filter==='all'||p.dim===filter);
+    if(vis){if(!map.hasLayer(m))m.addTo(map)}else{if(map.hasLayer(m))map.removeLayer(m)}
+  });
+  if(poly)poly.setStyle({opacity:filter==='all'?.55:0});
+}
+function focusMarker(p){
+  if(!map)return;
+  map.flyTo([p.lat,p.lng],Math.max(map.getZoom(),11),{duration:.7});
+  Object.keys(markers).forEach(function(k){markers[k].getElement()&&markers[k].getElement().querySelector('.pin').classList.remove('sel')});
+  var el=markers[p.id].getElement();
+  if(el)el.querySelector('.pin').classList.add('sel');
+}
+function clearMarkerFocus(){
+  Object.keys(markers).forEach(function(k){var e=markers[k].getElement();if(e)e.querySelector('.pin').classList.remove('sel')});
+}
+function initLeaflet(){
+  if(typeof L==='undefined')return false;
+  var cssLink=document.querySelector('link[href*="leaflet.css"]');
+  if(cssLink&&!cssLink.sheet)return false;
+  try{
+    map=L.map('leafletMap',{center:[40.172,117.90],zoom:10,zoomControl:true,scrollWheelZoom:true,attributionControl:true});
+    var tileOk=0,tileErr=0,degraded=false;
+    var tl=L.tileLayer('https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}',{
+      subdomains:['1','2','3','4'],maxZoom:18,minZoom:8,
+      attribution:'底图 © 高德地图 · 点位为示意性标注'
+    });
+    tl.on('tileload',function(){tileOk++});
+    tl.on('tileerror',function(){
+      tileErr++;
+      if(tileErr>=4&&tileOk===0&&!degraded){
+        degraded=true;
+        setTimeout(function(){try{map.remove()}catch(e){}initSvgFallback()},0);
+      }
+    });
+    tl.addTo(map);
+    var coords=POIS.map(function(p){return [p.lat,p.lng]});
+    poly=L.polyline(coords,{color:'#b08d57',weight:2,opacity:.55,dashArray:'6 8',lineCap:'round'}).addTo(map);
+    POIS.forEach(function(p){
+      var icon=L.divIcon({className:'poi-marker '+p.dim,html:'<div class="pin"><span>'+p.no+'</span></div>',iconSize:[34,34],iconAnchor:[17,32],popupAnchor:[0,-30]});
+      var m=L.marker([p.lat,p.lng],{icon:icon,title:p.name}).addTo(map);
+      m.bindTooltip('<b>'+p.no+'　'+p.name+'</b>',{className:'poi-tip',direction:'top',offset:[0,-26]});
+      m.on('click',function(){openPoi(p.id)});
+      markers[p.id]=m;
+    });
+    L.control.scale({imperial:false,position:'bottomright'}).addTo(map);
+    window.mapReady=true;
+    document.getElementById('mapBadge').innerHTML='在线底图已加载。点击标记或左侧列表查看解读；虚线为 01 → 06 叙事动线。<b>点位为示意性标注</b>，不作导航使用。';
+    return true;
+  }catch(e){console.warn('在线地图初始化失败，切换为内置示意底图',e);return false}
+}
+
+/* ==================== 降级 SVG 示意底图 ==================== */
+function initSvgFallback(){
+  document.getElementById('leafletMap').style.display='none';
+  var host=document.getElementById('svgMap');
+  host.hidden=false;
+  window.mapReady=false;
+  var x=function(lng){return 20+(lng-117.60)/0.58*740};
+  var y=function(lat){return 30+(40.25-lat)/0.16*480};
+  var pts=POIS.map(function(p){return {p:p,x:x(p.lng),y:y(p.lat)}});
+  var path=pts.map(function(o,i){return (i?'L':'M')+o.x.toFixed(1)+' '+o.y.toFixed(1)}).join(' ');
+  var s='<svg viewBox="0 0 800 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="遵化市点位示意地图">';
+  s+='<defs><pattern id="grain" width="8" height="8" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".6" fill="#d9cdb4"/></pattern></defs>';
+  s+='<rect width="800" height="560" fill="#f6f2e9"/><rect width="800" height="560" fill="url(#grain)" opacity=".5"/>';
+  s+='<path d="M20 250 Q110 150 210 190 T400 150 T620 175 T780 130" fill="none" stroke="#ded2b8" stroke-width="26" opacity=".55" stroke-linecap="round"/>';
+  s+='<path d="M20 250 Q110 150 210 190 T400 150 T620 175 T780 130" fill="none" stroke="#cbbb9c" stroke-width="1.5" stroke-dasharray="5 7"/>';
+  s+='<text x="60" y="228" font-size="13" fill="#a3977f" font-family="serif" letter-spacing="4">燕　山　余　脉</text>';
+  s+='<path d="M120 60 L300 44 L470 62 L640 48 L742 120 L728 300 L660 452 L470 508 L250 486 L118 366 Z" fill="rgba(255,252,244,.55)" stroke="#c3b392" stroke-width="1.6" stroke-dasharray="8 6"/>';
+  s+='<text x="360" y="300" font-size="22" fill="#cfc2a6" font-family="serif" letter-spacing="10">遵　化　市</text>';
+  s+='<path d="M60 420 Q220 380 380 410 T760 380" fill="none" stroke="#c8d6d8" stroke-width="3" opacity=".8"/>';
+  s+='<path d="'+path+'" fill="none" stroke="#b08d57" stroke-width="2" stroke-dasharray="6 8" opacity=".7"/>';
+  pts.forEach(function(o){
+    var c=o.p.dim==='moral'?'#a63d2b':'#2b5878';
+    s+='<g class="svg-poi" data-id="'+o.p.id+'" style="cursor:pointer">';
+    s+='<circle cx="'+o.x.toFixed(1)+'" cy="'+o.y.toFixed(1)+'" r="17" fill="'+c+'" stroke="#fff" stroke-width="2.5"/>';
+    s+='<text x="'+o.x.toFixed(1)+'" y="'+(o.y+5).toFixed(1)+'" text-anchor="middle" font-size="13" fill="#fff" font-family="serif" font-weight="bold">'+o.p.no+'</text>';
+    var anchor=o.x>600?'end':'start', dx=o.x>600?-24:24;
+    s+='<text x="'+(o.x+dx).toFixed(1)+'" y="'+(o.y+5).toFixed(1)+'" text-anchor="'+anchor+'" font-size="12.5" fill="#4a4238" font-family="serif">'+o.p.name.replace('「穷棒子」村史馆','村史馆').replace('「万里千担一亩田」纪念碑','一亩田纪念碑').replace(' · 清东陵被盗案一审','').replace(' · 「1+3+N」多元解纷','').replace(' · 法律服务站与积分制村规民约','')+'</text>';
+    s+='</g>';
+  });
+  s+='<text x="20" y="540" font-size="11" fill="#a3977f">内置示意底图（在线瓦片不可用时的降级方案）· 点位为相对位置示意，非测绘成果</text>';
+  s+='</svg>';
+  host.innerHTML=s;
+  host.querySelectorAll('.svg-poi').forEach(function(g){g.addEventListener('click',function(){openPoi(g.dataset.id)})});
+  window.svgReady=true;
+  document.getElementById('mapBadge').innerHTML='<b>内置示意底图</b>：在线瓦片未能加载，已自动切换。点位、叙事动线与详情解读仍可正常使用。';
+  document.getElementById('mapBadge').style.borderColor='var(--gold)';
+}
+function highlightSvg(id){
+  document.querySelectorAll('.svg-poi').forEach(function(g){
+    var c=g.querySelector('circle');
+    c.setAttribute('stroke',g.dataset.id===id?'#b08d57':'#fff');
+    c.setAttribute('stroke-width',g.dataset.id===id?'5':'2.5');
+    c.setAttribute('r',g.dataset.id===id?'20':'17');
+  });
+}
+
+/* ==================== 启动 ==================== */
+renderList();
+var ok=false;
+try{ok=initLeaflet()}catch(e){ok=false}
+if(!ok)initSvgFallback();
+if(location.hash&&/^#p[1-6]$/.test(location.hash)){
+  setTimeout(function(){openPoi(location.hash.slice(1))},420);
+}
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&detail.classList.contains('open')){closeDetail();return}
+  if(!current)return;
+  var i=POIS.findIndex(function(p){return p.id===current});
+  if(e.key==='ArrowRight'&&i<POIS.length-1)openPoi(POIS[i+1].id,true);
+  if(e.key==='ArrowLeft'&&i>0)openPoi(POIS[i-1].id,true);
+});
+</script>
+</body>
+</html>
